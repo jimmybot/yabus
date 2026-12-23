@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { LngLatBounds, type Map, type MapLayerMouseEvent, type MapLayerTouchEvent } from 'maplibre-gl';
+	import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon';
 	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
 	import BackLink from '#components/BackLink.svelte';
 	import MapView from '#components/Map.svelte';
@@ -327,7 +328,7 @@
 	<aside>
 		<header>
 			<BackLink href="/" label="All routes" />
-			<h1>Route {meta.number}</h1>
+			<h1><PencilSimpleIcon size={18} aria-hidden="true" />Route {meta.number}</h1>
 		</header>
 		<RouteEditor
 			{route}
@@ -393,6 +394,9 @@
 		margin-bottom: 8px;
 	}
 	h1 {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		margin: 0;
 		font-size: 18px;
 	}
