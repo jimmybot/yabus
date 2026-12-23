@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { LngLatBounds, type Map, type MapLayerMouseEvent, type MapLayerTouchEvent } from 'maplibre-gl';
+	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
+	import BackLink from '#components/BackLink.svelte';
 	import MapView from '#components/Map.svelte';
 	import RouteEditor from '#components/RouteEditor.svelte';
 	import {
@@ -323,8 +325,10 @@
 <div class="wrap">
 	<MapView {onready} />
 	<aside>
-		<a href="/">&larr; Routes</a>
-		<h1>Route {meta.number}</h1>
+		<header>
+			<BackLink href="/" label="All routes" />
+			<h1>Route {meta.number}</h1>
+		</header>
 		<RouteEditor
 			{route}
 			{numberError}
@@ -338,7 +342,7 @@
 			<div class="selection">
 				<strong>Waypoint selected</strong>
 				<button type="button" onclick={deleteSelected} disabled={!selection.canDelete}>
-					Delete waypoint
+					<TrashIcon size={16} aria-hidden="true" />Delete waypoint
 				</button>
 				{#if !selection.canDelete}
 					<small>Endpoints can't be deleted while the route has a return path.</small>
@@ -379,8 +383,17 @@
 		box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
 		font: 14px/1.4 system-ui, sans-serif;
 	}
+	/* Equal outer columns keep the title centered in the panel, not in the space beside the button. */
+	header {
+		display: grid;
+		grid-template-columns: 1fr auto 1fr;
+		align-items: center;
+		justify-items: start;
+		gap: 8px;
+		margin-bottom: 8px;
+	}
 	h1 {
-		margin: 6px 0 0;
+		margin: 0;
 		font-size: 18px;
 	}
 	p {
@@ -403,6 +416,9 @@
 		justify-items: start;
 	}
 	.selection button {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font: inherit;
 		font-size: 13px;
 		padding: 4px 10px;

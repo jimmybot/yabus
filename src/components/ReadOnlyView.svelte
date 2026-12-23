@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import type { Map } from 'maplibre-gl';
+	import BackLink from '#components/BackLink.svelte';
 	import MapView from '#components/Map.svelte';
 	import { compositeBounds } from '#lib/geo/composite.ts';
 	import { duplicateRoute } from '#lib/geo/duplicate.ts';
@@ -61,7 +62,7 @@
 <div class="wrap">
 	<MapView {onready} />
 	<aside>
-		<a href="/u/{username}">&larr; {username}'s routes</a>
+		<BackLink href="/u/{username}">{username}'s routes</BackLink>
 		<h1>
 			<span class="swatch" style:background={meta.color}></span>
 			{meta.number}
@@ -107,7 +108,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		margin: 6px 0 2px;
+		margin: 10px 0 2px;
 		font-size: 18px;
 	}
 	.name {

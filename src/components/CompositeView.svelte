@@ -1,8 +1,10 @@
 <script lang="ts">
 	import type { Map } from 'maplibre-gl';
+	import BackLink from '#components/BackLink.svelte';
 	import MapView from '#components/Map.svelte';
-	import { compositeBounds, type CompositeEntry } from '#lib/geo/composite.ts';
+	import type { CompositeEntry } from '#lib/geo/composite.ts';
 	import { routeSummary } from '#lib/geo/route.ts';
+	import { fitRoutes } from '#lib/map/fitRoutes.ts';
 	import { addRouteLayers, setCompositeData } from '#lib/map/routeLayers.ts';
 
 	let { username, entries }: { username: string; entries: CompositeEntry[] } = $props();
@@ -19,25 +21,14 @@
 		addRouteLayers(map);
 		const routes = entries.map((e) => e.route);
 		setCompositeData(map, routes);
-
-		const b = compositeBounds(routes);
-		if (b) {
-			// Left padding keeps the routes clear of the list panel.
-			map.fitBounds(
-				[
-					[b.west, b.south],
-					[b.east, b.north]
-				],
-				{ padding: { top: 80, bottom: 80, left: 340, right: 80 }, maxZoom: 16, duration: 0 }
-			);
-		}
+		fitRoutes(map, routes);
 	}
 </script>
 
 <div class="wrap">
 	<MapView {onready} />
 	<aside>
-		<a href="/">&larr; Home</a>
+		<BackLink href="/">Home</BackLink>
 		<h1>{username}'s routes</h1>
 		{#if items.length === 0}
 			<p class="empty">No routes yet.</p>
@@ -85,7 +76,7 @@
 		font: 14px/1.4 system-ui, sans-serif;
 	}
 	h1 {
-		margin: 6px 0 2px;
+		margin: 10px 0 2px;
 		font-size: 18px;
 	}
 	.count {
