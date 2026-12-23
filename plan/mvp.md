@@ -582,4 +582,5 @@ part of this plan.
 -   **Restoring routes from the server into `localStorage`**, for example after clearing
     browser data or on a new browser. For now those routes are read-only and Duplicate is
     the workaround.
--   **Undo/redo and keyboard shortcuts** in the edit view.
+-   **Undo/redo for route details** (name, color, kind) in the edit view. Waypoint edits already
+    have it, with keyboard shortcuts.

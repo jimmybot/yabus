@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { LngLatBounds, type Map, type MapLayerMouseEvent, type MapLayerTouchEvent } from 'maplibre-gl';
+	import ArrowUUpLeftIcon from 'phosphor-svelte/lib/ArrowUUpLeftIcon';
+	import ArrowUUpRightIcon from 'phosphor-svelte/lib/ArrowUUpRightIcon';
 	import PencilSimpleIcon from 'phosphor-svelte/lib/PencilSimpleIcon';
 	import TrashIcon from 'phosphor-svelte/lib/TrashIcon';
 	import BackLink from '#components/BackLink.svelte';
@@ -17,6 +19,7 @@
 		straightGeometry
 	} from '#lib/geo/edit.ts';
 	import { newRoute } from '#lib/geo/factory.ts';
+	import { createWaypointHistory } from '#lib/geo/history.ts';
 	import { isClosed } from '#lib/geo/loop.ts';
 	import { applyMetadata, type MetadataPatch } from '#lib/geo/meta.ts';
 	import { validateRouteNumber } from '#lib/geo/numbering.ts';
@@ -110,7 +113,36 @@
 		})();
 	}
 
-	const addWaypoint = (position: Position) => update(appendWaypoint(route, position), true);
+	// Undo/redo steps for this editing session. They are not saved.
+	const history = createWaypointHistory();
+	// The history is a plain object, so what the buttons need is copied here after each change.
+	let canUndo = $state(false);
+	let canRedo = $state(false);
+	function syncHistory() {
+		canUndo = history.canUndo;
+		canRedo = history.canRedo;
+	}
+
+	/** Applies a change to the waypoints and makes it undoable. */
+	function editWaypoints(next: RouteCollection, before: RouteCollection = route) {
+		history.record(before, next);
+		syncHistory();
+		update(next, true);
+	}
+
+	function undo() {
+		const previous = history.undo(route);
+		syncHistory();
+		if (previous) update(previous, true);
+	}
+
+	function redo() {
+		const next = history.redo(route);
+		syncHistory();
+		if (next) update(next, true);
+	}
+
+	const addWaypoint = (position: Position) => editWaypoints(appendWaypoint(route, position));
 
 	/** On a closed loop the closing waypoint is the start's twin, so selecting either selects the start. */
 	function select(path: number, id: string) {
@@ -126,17 +158,26 @@
 		if (!selection?.canDelete) return;
 		const { path, id } = selection.ref;
 		selected = null;
-		update(deleteWaypoint(route, path, id), true);
+		editWaypoints(deleteWaypoint(route, path, id));
 	}
 
 	function onKeydown(e: KeyboardEvent) {
 		if (drag) return; // Esc during a drag is handled by the drag itself
-		// Do not steal Delete/Backspace/Esc from the text fields in the panel.
+		// Do not steal Delete/Backspace/Esc or undo/redo from the text fields in the panel.
 		const target = e.target;
 		if (target instanceof Element && target.closest('input[type=text], textarea, select, [contenteditable=true]')) {
 			return;
 		}
-		if (e.key === 'Escape') {
+		// Cmd+Z / Ctrl+Z undoes; Shift+Cmd+Z / Shift+Ctrl+Z / Ctrl+Y redoes.
+		const key = e.key.toLowerCase();
+		if ((e.metaKey || e.ctrlKey) && !e.altKey && key === 'z') {
+			e.preventDefault();
+			if (e.shiftKey) redo();
+			else undo();
+		} else if (e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && key === 'y') {
+			e.preventDefault();
+			redo();
+		} else if (e.key === 'Escape') {
 			selected = null;
 		} else if ((e.key === 'Delete' || e.key === 'Backspace') && selection) {
 			e.preventDefault();
@@ -224,7 +265,7 @@
 			const d = drag;
 			drag = null;
 			finish();
-			if (d.moved) update(route, true); // save, and rebuild the line with the router
+			if (d.moved) editWaypoints(route, d.start); // save, and rebuild the line with the router
 		}
 
 		function onKey(e: KeyboardEvent) {
@@ -289,7 +330,7 @@
 				const inserted = insertWaypointOnRoute(route, [e.lngLat.lng, e.lngLat.lat], paths);
 				if (inserted) {
 					selected = { path: inserted.path, id: inserted.waypointId };
-					update(inserted.route, true);
+					editWaypoints(inserted.route);
 					return;
 				}
 			}
@@ -338,7 +379,15 @@
 			onkind={setKind}
 			onrename={rename}
 		/>
-		<p class="count">{waypointCount} {waypointCount === 1 ? 'waypoint' : 'waypoints'}</p>
+		<div class="waypoints">
+			<p class="count">{waypointCount} {waypointCount === 1 ? 'waypoint' : 'waypoints'}</p>
+			<button type="button" onclick={undo} disabled={!canUndo} aria-label="Undo" title="Undo">
+				<ArrowUUpLeftIcon size={16} aria-hidden="true" />
+			</button>
+			<button type="button" onclick={redo} disabled={!canRedo} aria-label="Redo" title="Redo">
+				<ArrowUUpRightIcon size={16} aria-hidden="true" />
+			</button>
+		</div>
 		{#if selection}
 			<div class="selection">
 				<strong>Waypoint selected</strong>
@@ -353,7 +402,7 @@
 		<p class="hint">
 			Click the map to add a waypoint{meta.kind === 'loop' ? ' (the loop closes automatically)' : ''}.
 			Click the line to insert one. Click a waypoint to select it; Delete removes it. Drag a
-			waypoint to move it (Esc cancels).
+			waypoint to move it (Esc cancels). Ctrl/⌘+Z undoes a waypoint change; add Shift to redo.
 		</p>
 		{#if message}<p class="error" role="alert">{message}</p>{/if}
 		{#if syncStatus === 'error'}
@@ -403,8 +452,28 @@
 	p {
 		margin: 2px 0;
 	}
+	.waypoints {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
 	.count {
+		margin-right: auto; /* pushes the undo and redo buttons to the right edge */
 		font-weight: 600;
+	}
+	.waypoints button {
+		display: flex;
+		padding: 4px;
+		border: 1px solid #aaa;
+		border-radius: 5px;
+		background: #fff;
+		color: #333;
+		cursor: pointer;
+	}
+	.waypoints button:disabled {
+		color: #aaa;
+		border-color: #ddd;
+		cursor: default;
 	}
 	.hint {
 		color: #555;
