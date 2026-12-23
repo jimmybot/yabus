@@ -1,16 +1,62 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import type { Map } from 'maplibre-gl';
+	import BusIcon from 'phosphor-svelte/lib/BusIcon';
+	import EyeIcon from 'phosphor-svelte/lib/EyeIcon';
+	import EyeSlashIcon from 'phosphor-svelte/lib/EyeSlashIcon';
+	import PathIcon from 'phosphor-svelte/lib/PathIcon';
+	import { SvelteSet } from 'svelte/reactivity';
 	import MapView from '#components/Map.svelte';
 	import RouteList from '#components/RouteList.svelte';
 	import { newRoute, ROUTE_COLORS } from '#lib/geo/factory.ts';
 	import { nextRouteNumber } from '#lib/geo/numbering.ts';
+	import type { RouteCollection } from '#lib/geo/types.ts';
 	import { username } from '#lib/identity.ts';
+	import { fitRoutes } from '#lib/map/fitRoutes.ts';
+	import { addRouteLayers, setCompositeData } from '#lib/map/routeLayers.ts';
 	import { getLocalRoutes } from '#lib/store/localRoutes.ts';
 	import { takenRouteNumbers } from '#lib/store/takenNumbers.ts';
 	import { getReplicator } from '#lib/sync/index.ts';
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
+
+	let routes = $state.raw(getLocalRoutes().all());
+	/** Numbers of the routes switched off on the map. Empty at first, so every route is shown. */
+	const hidden = new SvelteSet<string>();
+	let map = $state.raw<Map | null>(null);
+
+	const numberOf = (r: RouteCollection) => r.features[0].properties.number;
+	const visible = $derived(routes.filter((r) => !hidden.has(numberOf(r))));
+	const allVisible = $derived(visible.length === routes.length);
+
+	$effect(() => {
+		if (map) setCompositeData(map, visible);
+	});
+
+	function onready(m: Map) {
+		addRouteLayers(m);
+		fitRoutes(m, routes);
+		map = m;
+	}
+
+	function toggleRoute(number: string) {
+		if (!hidden.delete(number)) hidden.add(number);
+	}
+
+	function toggleAll() {
+		if (allVisible) for (const r of routes) hidden.add(numberOf(r));
+		else hidden.clear();
+	}
+
+	function removeRoute(number: string) {
+		const store = getLocalRoutes();
+		store.remove(number);
+		// If this fails the route may reappear as a read-only server copy later; that is accepted.
+		void getReplicator().remove(number);
+		hidden.delete(number);
+		routes = store.all();
+	}
 
 	async function createRoute() {
 		busy = true;
@@ -34,15 +80,25 @@
 </script>
 
 <main>
-	<MapView />
+	<MapView {onready} />
 	<aside>
-		<h1>yabus</h1>
+		<h1><BusIcon size={22} weight="fill" color="#1d70b8" aria-hidden="true" />yabus</h1>
 		<div class="actions">
-			<button type="button" class="new" onclick={createRoute} disabled={busy}>New route</button>
-			<a href="/u/{username}">All routes on the map</a>
+			<button type="button" class="new" onclick={createRoute} disabled={busy}>
+				<PathIcon size={18} aria-hidden="true" />New route
+			</button>
+			{#if routes.length > 0}
+				<button type="button" class="toggle-all" onclick={toggleAll}>
+					{#if allVisible}
+						<EyeSlashIcon size={18} aria-hidden="true" />Hide all
+					{:else}
+						<EyeIcon size={18} aria-hidden="true" />Show all
+					{/if}
+				</button>
+			{/if}
 		</div>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<RouteList />
+		<RouteList {routes} {hidden} ontoggle={toggleRoute} onremove={removeRoute} />
 	</aside>
 </main>
 
@@ -65,6 +121,9 @@
 		font: 14px/1.4 system-ui, sans-serif;
 	}
 	h1 {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		margin: 0 0 8px;
 		font-size: 18px;
 	}
@@ -73,11 +132,26 @@
 		align-items: center;
 		gap: 12px;
 	}
-	.actions a {
-		color: #0b57d0;
-		font-size: 13px;
+	.toggle-all {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin-left: auto;
+		padding: 6px 8px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: #1d70b8;
+		font: inherit;
+		cursor: pointer;
+	}
+	.toggle-all:hover {
+		background: #eef3fb;
 	}
 	.new {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font: inherit;
 		padding: 6px 12px;
 		border: 0;
