@@ -13,7 +13,12 @@
 	import type { RouteCollection } from '#lib/geo/types.ts';
 	import { username } from '#lib/identity.ts';
 	import { fitRoutes } from '#lib/map/fitRoutes.ts';
-	import { addRouteLayers, setCompositeData } from '#lib/map/routeLayers.ts';
+	import {
+		addRouteLayers,
+		highlightOnHover,
+		setCompositeData,
+		type RouteHighlighter
+	} from '#lib/map/routeLayers.ts';
 	import { getLocalRoutes } from '#lib/store/localRoutes.ts';
 	import { takenRouteNumbers } from '#lib/store/takenNumbers.ts';
 	import { getReplicator } from '#lib/sync/index.ts';
@@ -25,17 +30,22 @@
 	/** Numbers of the routes switched off on the map. Empty at first, so every route is shown. */
 	const hidden = new SvelteSet<string>();
 	let map = $state.raw<Map | null>(null);
+	/** Null until the map is ready. */
+	let highlighter: RouteHighlighter | null = null;
 
 	const numberOf = (r: RouteCollection) => r.features[0].properties.number;
 	const visible = $derived(routes.filter((r) => !hidden.has(numberOf(r))));
 	const allVisible = $derived(visible.length === routes.length);
 
 	$effect(() => {
-		if (map) setCompositeData(map, visible);
+		if (!map) return;
+		setCompositeData(map, visible);
+		highlighter?.retain(visible.map(numberOf));
 	});
 
 	function onready(m: Map) {
 		addRouteLayers(m);
+		highlighter = highlightOnHover(m);
 		fitRoutes(m, routes);
 		map = m;
 	}
@@ -98,7 +108,13 @@
 			{/if}
 		</div>
 		{#if error}<p class="error" role="alert">{error}</p>{/if}
-		<RouteList {routes} {hidden} ontoggle={toggleRoute} onremove={removeRoute} />
+		<RouteList
+			{routes}
+			{hidden}
+			ontoggle={toggleRoute}
+			onremove={removeRoute}
+			onhover={(number) => highlighter?.hover(number)}
+		/>
 	</aside>
 </main>
 

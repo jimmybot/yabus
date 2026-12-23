@@ -5,7 +5,12 @@
 	import type { CompositeEntry } from '#lib/geo/composite.ts';
 	import { routeSummary } from '#lib/geo/route.ts';
 	import { fitRoutes } from '#lib/map/fitRoutes.ts';
-	import { addRouteLayers, setCompositeData } from '#lib/map/routeLayers.ts';
+	import {
+		addRouteLayers,
+		highlightOnHover,
+		setCompositeData,
+		type RouteHighlighter
+	} from '#lib/map/routeLayers.ts';
 
 	let { username, entries }: { username: string; entries: CompositeEntry[] } = $props();
 
@@ -17,8 +22,12 @@
 		}))
 	);
 
+	/** Null until the map is ready. */
+	let highlighter: RouteHighlighter | null = null;
+
 	function onready(map: Map) {
 		addRouteLayers(map);
+		highlighter = highlightOnHover(map);
 		const routes = entries.map((e) => e.route);
 		setCompositeData(map, routes);
 		fitRoutes(map, routes);
@@ -36,7 +45,10 @@
 			<p class="count">{items.length} {items.length === 1 ? 'route' : 'routes'}</p>
 			<ul>
 				{#each items as r (r.number)}
-					<li>
+					<li
+						onpointerenter={() => highlighter?.hover(r.number)}
+						onpointerleave={() => highlighter?.hover(null)}
+					>
 						<span class="swatch" style:background={r.color}></span>
 						<span class="text">
 							{#if r.source === 'local'}
