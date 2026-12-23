@@ -415,8 +415,10 @@ Rendering
 -   **Overlap within a route:** no offset. The two paths of a bidirectional route, or a
     loop that overlaps itself, are drawn on top of each other and look like a single
     route. Only the arrows indicate direction.
--   **Overlap between different routes:** default rendering (drawn on top of each other).
-    A later plan handles it.
+-   **Overlap between different routes:** colors mix (multiply blending, one line layer per
+    color). Hovering a route, or its row in the list, draws it unmixed, on top of the others.
+    Tapping a route keeps it that way until it, another route or empty map is tapped, and
+    hovering does nothing meanwhile. Side-by-side lines are a later plan.
 
 Routing (Valhalla)
 ------------------

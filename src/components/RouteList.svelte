@@ -9,13 +9,16 @@
 		routes,
 		hidden,
 		ontoggle,
-		onremove
+		onremove,
+		onhover
 	}: {
 		routes: RouteCollection[];
 		/** Numbers of the routes that are not shown on the map. */
 		hidden: ReadonlySet<string>;
 		ontoggle: (number: string) => void;
 		onremove: (number: string) => void;
+		/** The route whose row the pointer is over, or null when it leaves. */
+		onhover: (number: string | null) => void;
 	} = $props();
 
 	const items = $derived(
@@ -37,7 +40,12 @@
 {:else}
 	<ul>
 		{#each items as r (r.number)}
-			<li class:shown={!hidden.has(r.number)} style:--route-color={r.color}>
+			<li
+				class:shown={!hidden.has(r.number)}
+				style:--route-color={r.color}
+				onpointerenter={() => onhover(r.number)}
+				onpointerleave={() => onhover(null)}
+			>
 				<button
 					type="button"
 					class="route"

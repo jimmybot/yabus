@@ -54,7 +54,7 @@ export function waypointPoints(
 ): MapFeatureCollection {
 	const features: MapFeatureCollection['features'] = [];
 	(route?.features ?? []).forEach((f, path) => {
-		const { waypoints, color } = f.properties;
+		const { waypoints, color, number } = f.properties;
 		// A loop's closing waypoint is its start's twin, so selecting one selects both.
 		const closing = f.properties.kind === 'loop' && isClosed(waypoints);
 		waypoints.forEach((w, index) => {
@@ -68,6 +68,7 @@ export function waypointPoints(
 					id: w.id,
 					path,
 					color,
+					number,
 					index,
 					endpoint: index === 0 || index === waypoints.length - 1,
 					selected: isSelected
